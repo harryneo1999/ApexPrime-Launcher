@@ -29,11 +29,28 @@ jobs:
         with:
           gradle-version: "8.9"
 
-      - name: Assemble Release APK (R8 120fps)
-        run: gradle :app:assembleRelease --stacktrace
+      - name: Locate or unzip Android project & build Release APK
+        run: |
+          if [ ! -f settings.gradle.kts ]; then
+            ZIP_FILE=$(find . -maxdepth 2 -name "*.zip" | head -n 1)
+            if [ -n "$ZIP_FILE" ]; then
+              echo "Unzipping $ZIP_FILE..."
+              unzip -o "$ZIP_FILE" -d src_project
+            fi
+          fi
+          PROJECT_DIR=$(dirname "$(find . -maxdepth 4 -name "settings.gradle.kts" | head -n 1)")
+          if [ -z "$PROJECT_DIR" ] || [ ! -f "$PROJECT_DIR/settings.gradle.kts" ]; then
+            echo "ERROR: settings.gradle.kts not found!"
+            ls -la
+            exit 1
+          fi
+          echo "Building from: $PROJECT_DIR"
+          echo "APK_PATH=$PROJECT_DIR/app/build/outputs/apk/release/app-release.apk" >> $GITHUB_ENV
+          cd "$PROJECT_DIR"
+          gradle :app:assembleRelease --stacktrace
 
       - name: Upload Release APK artifact
         uses: actions/upload-artifact@v4
         with:
           name: apex-primehome-v2-release-apk
-          path: app/build/outputs/apk/release/app-release.apk
+          path: ${{ env.APK_PATH }}
